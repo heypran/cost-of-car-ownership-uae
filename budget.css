@@ -1,0 +1,22 @@
+.budget {display:grid;gap:2rem;align-items:start}
+.budget section,.budget aside {background:var(--secondary-background,white);border:2px solid;border-radius:8px;box-shadow:4px 4px;padding:clamp(14px,3vw,28px);min-width:0}
+.budget h2 {font:1.35rem 'Archivo Black',sans-serif;margin:1.3rem 0 .65rem}
+.budget p {font-size:.9rem;margin-top:1rem}
+.budget a {text-decoration:underline;font-weight:bold}
+.budget-line,.budget-extra {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #8885}
+.budget strong {white-space:nowrap}
+.budget :is(input,select,button) {border:2px solid;border-radius:5px;padding:7px;min-width:0;background:white;color:black}
+.budget input {width:7rem;flex-shrink:0}
+.budget input::placeholder {color:#555}
+.budget select {width:100%}
+.budget-extra {flex-wrap:wrap}
+.budget-extra :is(input,select) {flex:1 1 110px}
+.budget button,.budget-total {background:var(--main,#ffda57);cursor:pointer;font-weight:bold}
+.budget button {margin:6px 0;box-shadow:2px 2px}
+.budget-total {cursor:auto;padding:16px;border:2px solid;border-radius:6px}
+.budget-total h2 {margin:.3rem 0;font-size:clamp(22px,3vw,36px);overflow-wrap:anywhere}
+@media(min-width:960px){
+.budget-tabs {grid-template-columns:repeat(5,auto)!important}
+.budget {grid-template-columns:1.25fr 1fr}
+.budget aside {position:sticky;top:12px}
+}
