@@ -31,7 +31,26 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     const recurring = rows.reduce((sum,x) => sum+x.cost,0) + total(false)
     const upfront = base.upfrontCash + total(true)
     const term = Math.max(1,Math.floor(amount(months)))
-    return {base, rows, total, recurring, upfront, term, monthlyBudget:recurring + total(true)/term}
+    const originalPrice = base.inputs.carPrice
+    const emi = rows.find(row => row.key === 'emi').cost
+    const installments = emi * Math.max(1, Math.round(base.inputs.tenureMonths))
+    const purchaseTotal = base.upfrontCash + installments
+    return {base, rows, total, recurring, upfront, term, monthlyBudget:recurring + total(true)/term,
+      originalPrice, installments, purchaseTotal}
+  }
+
+  const purchaseRows = [
+    ['Original car price', c => c.originalPrice],
+    ['Total EMI payments', c => c.installments],
+    ['Total purchase cost after EMI', c => c.purchaseTotal],
+    ['Difference from original price', c => c.purchaseTotal - c.originalPrice]
+  ]
+
+  function purchaseSummary(budget, line) {
+    return h('div',null,
+      h('h2',null,'Purchase cost after EMI'),
+      purchaseRows.map(([label,value]) => line(label,value(budget),label)),
+      h('p',null,'Includes the down payment, initial registration and fees, and all installments. Running costs and custom expenses are shown in the budget above.'))
   }
 
   return function Budget({inputs}) {
@@ -41,8 +60,9 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     const comparison = useSaved('car-budget:comparison:v1', {ids:[]})
     const {overrides, extras, months, loan = {}} = state[profile.id] || empty
     const save = patch => set(profile.id, {overrides, extras, months, loan, ...patch})
-    const {base, rows, total, recurring, upfront, term, monthlyBudget} = React.useMemo(
+    const budget = React.useMemo(
       () => calculate(inputs, profile, state[profile.id] || empty), [inputs, profile, state])
+    const {base, rows, total, recurring, upfront, term, monthlyBudget} = budget
     const cars = React.useMemo(() => comparison.state.ids.flatMap(id => {
       const car = profiles.find(p => p.id === id)
       return car ? [{car, ...calculate(inputs, car, state[id] || empty), extras:state[id]?.extras || []}] : []
@@ -62,7 +82,8 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
       ['Total upfront', c => format(c.upfront)],
       ['Custom expense details', c => c.extras.length ? h('ul', null, c.extras.map((x,i) =>
         h('li',{key:i},(x.name.trim() || 'Unnamed expense') + ' · ' + format(amount(x.amount)) +
-          (x.once ? ' one-time over ' + c.term + ' months' : ' / month')))) : '—']
+          (x.once ? ' one-time over ' + c.term + ' months' : ' / month')))) : '—'],
+      ...purchaseRows.map(([label,value]) => [label, c => format(value(c))])
     ]
     const comparisonPanel = h('section',{className:'budget-comparison'},
       h('h2',null,'Compare monthly costs'),
@@ -79,7 +100,7 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
             cars.map(c=>h('td',{key:c.car.id},cell(c)))))))) :
         h('p',null,'Choose another car to compare it with the car you’re editing.'))
     const update = (i,patch) => save({extras:extras.map((x,j) => i===j ? {...x,...patch} : x)})
-    const line = (name,value) => h('div',{className:'budget-line'},name,h('strong',null,format(value)))
+    const line = (name,value,key) => h('div',{className:'budget-line',key},name,h('strong',null,format(value)))
     return h('div',{className:'budget'},
       h('section',null,
         h('label',null,'Car & trim',h('select',{id:'budget-car',value:profile.id,onChange:e=>selection.set('profileId',e.target.value)},
@@ -129,6 +150,6 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
         line('Down payment',base.downPayment),
         line('Initial registration & fees',base.upfrontCash-base.downPayment),
         line('One-time extras',total(true)),line('Total upfront',upfront),
-        h('p',null,'Only custom one-time expenses are spread across months. Down payment and initial fees stay separate. EMI applies during the loan term. Depreciation is excluded.')),comparisonPanel)
+        h('p',null,'Only custom one-time expenses are spread across months. Down payment and initial fees stay separate. EMI applies during the loan term. Depreciation is excluded.'),purchaseSummary(budget,line)),comparisonPanel)
   }
 }
