@@ -20,3 +20,12 @@
 .budget {grid-template-columns:1.25fr 1fr}
 .budget aside {position:sticky;top:12px}
 }
+.budget .budget-comparison {grid-column:1 / -1}
+.budget-comparison h2 {margin-top:0}
+.budget-scroll {overflow:auto;margin-top:1rem}
+.budget-scroll table {width:100%;border-collapse:separate;border-spacing:0;text-align:left}
+.budget-scroll :is(th,td) {padding:.65rem;vertical-align:top;border-bottom:1px solid var(--border)}
+.budget-scroll th:first-child {position:sticky;left:0;min-width:115px;background:var(--secondary-background,white);border-right:2px solid var(--border)}
+.budget-scroll th:not(:first-child) {min-width:185px}
+.budget-scroll tbody tr:first-child td {background:var(--main);font-weight:800;color:var(--main-foreground,#000)}
+.budget-line select {width:auto;max-width:60%}
