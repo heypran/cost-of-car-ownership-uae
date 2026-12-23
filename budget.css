@@ -18,7 +18,6 @@
 @media(min-width:960px){
 .budget-tabs {grid-template-columns:repeat(5,auto)!important}
 .budget {grid-template-columns:1.25fr 1fr}
-.budget aside {position:sticky;top:12px}
 }
 .budget .budget-comparison {grid-column:1 / -1}
 .budget-comparison h2 {margin-top:0}
