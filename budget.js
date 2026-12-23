@@ -63,11 +63,21 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     ['down','Compare a down payment (%)',20,100],
     ['processing','Processing fee including VAT (%)'], ['minimumFee','Minimum processing fee (AED)'],
     ['bankFees','Other one-time financing fees (AED)'],
-    ['purchaseFees','Registration and other shared purchase fees (AED)'],
+    ['purchaseFees','Total upfront costs shared by both options (AED)'],
     ['cashFees','Other cash-only fees (AED)']
   ]
-  function OpportunityCost() {
+  function OpportunityCost({profile, budget}) {
     const {state,set} = useSaved('car-budget:opportunity:v1',opportunityDefaults)
+    function useSelectedCar() {
+      const car = budget.base.inputs
+      const imported = {
+        price:car.carPrice, rate:car.interestRatePct, type:car.rateType,
+        months:Math.min(60,Math.max(1,Math.round(car.tenureMonths))),
+        down:Math.max(20,car.downPaymentPct), processing:car.processingFeePct,
+        purchaseFees:car.upfrontRegistration+budget.total(true)
+      }
+      for (const [key,val] of Object.entries(imported)) set(key,val)
+    }
     const value = key => state[key] === '' ? opportunityDefaults[key] : amount(state[key])
     const price = Math.max(1,value('price'))
     const months = Math.max(1,Math.min(60,Math.round(value('months'))))
@@ -105,10 +115,12 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     ]
     return h('section',{className:'budget-comparison'},
       h('h2',null,'Opportunity cost: cash vs financing'),
+      h('button',{type:'button',onClick:useSelectedCar},'Use selected car: '+title(profile)),
+      h('p',null,'Copies the car price, loan terms, processing fee, and upfront registration and custom costs. Down payment and term are subject to the calculator’s limits. EMI is recalculated for each scenario.'),
       h('div',{className:'opportunity-inputs'},opportunityFields.map(([key,label,min=0,max])=>
         h('label',{key},label,h('input',{type:'number',min,max,step:'any',value:state[key],
           onChange:e=>set(key,e.target.value),onBlur:()=>set(key,Math.min(max??Infinity,Math.max(min,value(key))))}))),
-        h('label',null,'Loan rate basis',h('select',{value:state.type,onChange:e=>set('type',e.target.value)},
+        h('label',null,'Loan rate basis',h('select',{'aria-label':'Loan rate basis',value:state.type,onChange:e=>set('type',e.target.value)},
           h('option',{value:'flat'},'Flat rate'),h('option',{value:'reducing'},'Reducing balance')))),
       h('p',null,'Enter the bank’s fee quote including VAT. Put valuation, lien, and other financing-only charges in other one-time financing fees. Enter any insurance premium difference as a financing-only or cash-only fee.'),
       h('p',{'aria-live':'polite'},h('strong',null,'Best at '+value('rate')+'% '+state.type+': '+outcome(optimum)),
@@ -218,6 +230,6 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
         line('Down payment',base.downPayment),
         line('Initial registration & fees',base.upfrontCash-base.downPayment),
         line('One-time extras',total(true)),line('Total upfront',upfront),
-        h('p',null,'Only custom one-time expenses are spread across months. Down payment and initial fees stay separate. EMI applies during the loan term. Depreciation is excluded.'),purchaseSummary(budget,line)),comparisonPanel,h(OpportunityCost))
+        h('p',null,'Only custom one-time expenses are spread across months. Down payment and initial fees stay separate. EMI applies during the loan term. Depreciation is excluded.'),purchaseSummary(budget,line)),comparisonPanel,h(OpportunityCost,{profile,budget}))
   }
 }
