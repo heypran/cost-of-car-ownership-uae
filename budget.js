@@ -108,6 +108,25 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     const columns = [scenario(100,state.type),scenario(selected,state.type),optimum]
     const outcome = result => result.downPct===100 ? 'Pay cash' :
       format(result.down)+' down ('+Number(result.downPct.toFixed(2))+'%) · '+format(result.advantage)+' ahead of cash'
+    function breakEven(scenario) {
+      if (scenario.downPct === 100) return 'Choose a down payment below 100% to see the break-even APY.'
+      const retained = cashUpfront - scenario.upfront
+      if (retained <= 0) return 'Financing cannot beat cash at a non-negative APY because it frees up no cash upfront.'
+      if (retained > scenario.emi * months) return 'Financing is already ahead at 0% APY.'
+      let low = 1
+      let high = 1 + scenario.emi / retained
+      // Compare the cash kept upfront with the present value of all monthly installments.
+      for (let i = 0; i < 60; i++) {
+        const mid = (low + high) / 2
+        let presentValue = 0
+        for (let month = 1; month <= months; month++) presentValue += scenario.emi / mid ** month
+        if (presentValue > retained) low = mid
+        else high = mid
+      }
+      const apy = (high ** 12 - 1) * 100
+      return 'Break-even APY: ' + apy.toLocaleString('en-AE',{maximumFractionDigits:4}) +
+        '%. Financing comes out ahead above this net APY.'
+    }
     const metrics = [
       ['Down payment',c=>c.down], ['Monthly EMI',c=>c.emi], ['One-time financing fees',c=>c.fees],
       ['Total upfront',c=>c.upfront], ['Total paid by loan end',c=>c.paid],
@@ -125,6 +144,8 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
       h('p',null,'Enter the bank’s fee quote including VAT. Put valuation, lien, and other financing-only charges in other one-time financing fees. Enter any insurance premium difference as a financing-only or cash-only fee.'),
       h('p',{'aria-live':'polite'},h('strong',null,'Best at '+value('rate')+'% '+state.type+': '+outcome(optimum)),
         ' · At the same quoted rate on a '+alternateType+' basis: '+outcome(alternate)),
+      h('p',{'aria-live':'polite'},h('strong',null,breakEven(columns[1])),
+        ' Based on your '+selected+'% down scenario and the fees entered above.'),
       h('div',{className:'budget-scroll',tabIndex:0,role:'region','aria-label':'Cash versus financing comparison'},
         h('table',null,h('thead',null,h('tr',null,['Cost','Pay cash','Your scenario','Best modeled option'].map(name=>
           h('th',{key:name,scope:'col'},name)))),
