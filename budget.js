@@ -1,5 +1,5 @@
 // Use the same profiles, loan calculation and storage hook as Monthly cost.
-window.createCarBudget = function (React, useSaved, selectionKey, initial, profiles, title, estimate, monthly, money) {
+window.createCarBudget = function (React, useSaved, selectionKey, initial, profiles, title, estimate, monthly, money, flatEmi, reducingEmi) {
   const h = React.createElement
   const fields = [
     ['emi', 'Loan EMI'], ['fuel', 'Fuel & charging'], ['parking', 'Parking'],
@@ -51,6 +51,74 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
       h('h2',null,'Purchase cost after EMI'),
       purchaseRows.map(([label,value]) => line(label,value(budget),label)),
       h('p',null,'Includes the down payment, initial registration and fees, and all installments. Running costs and custom expenses are shown in the budget above.'))
+  }
+
+  const opportunityDefaults = {
+    price:90000, apy:6, rate:3.5, months:60, down:20, minimumDown:20, type:'flat',
+    processing:1.05, minimumFee:0, bankFees:0, purchaseFees:0, cashFees:0
+  }
+  const opportunityFields = [
+    ['price','Car price (AED)',1], ['apy','Net savings APY (%)'], ['rate','Annual loan rate (%)'],
+    ['months','Loan term (months)',1,60], ['minimumDown','Minimum down payment (%)',20,100],
+    ['down','Compare a down payment (%)',20,100],
+    ['processing','Processing fee including VAT (%)'], ['minimumFee','Minimum processing fee (AED)'],
+    ['bankFees','Other one-time financing fees (AED)'],
+    ['purchaseFees','Registration and other shared purchase fees (AED)'],
+    ['cashFees','Other cash-only fees (AED)']
+  ]
+  function OpportunityCost() {
+    const {state,set} = useSaved('car-budget:opportunity:v1',opportunityDefaults)
+    const value = key => state[key] === '' ? opportunityDefaults[key] : amount(state[key])
+    const price = Math.max(1,value('price'))
+    const months = Math.max(1,Math.min(60,Math.round(value('months'))))
+    const minimum = Math.max(20,Math.min(100,value('minimumDown')))
+    const selected = Math.max(minimum,Math.min(100,value('down')))
+    const growth = Math.pow(1+value('apy')/100,1/12)
+    const upfrontFactor = growth ** months
+    const paymentFactor = Array.from({length:months},(_,i)=>growth ** i).reduce((sum,x)=>sum+x,0)
+    const cashUpfront = price + value('purchaseFees') + value('cashFees')
+    function scenario(downPct,type) {
+      const down = price*downPct/100
+      const principal = price-down
+      const emi = (type==='flat'?flatEmi:reducingEmi)(principal,value('rate'),months)
+      const fees = principal>0 ? Math.max(value('minimumFee'),principal*value('processing')/100)+value('bankFees') : 0
+      const upfront = principal>0 ? down+fees+value('purchaseFees') : cashUpfront
+      const advantage = (cashUpfront-upfront)*upfrontFactor-emi*paymentFactor
+      return {downPct,down,emi,fees,upfront,paid:upfront+emi*months,advantage}
+    }
+    function best(type) {
+      // Below and above the minimum fee threshold, the result is linear in the loan amount.
+      const threshold = value('processing')>0 ? 100-10000*value('minimumFee')/(price*value('processing')) : minimum
+      const candidates = [100,minimum,Math.max(minimum,Math.min(100,threshold))]
+      return candidates.map(d=>scenario(d,type)).reduce((a,b)=>b.advantage>a.advantage+0.005?b:a)
+    }
+    const optimum = best(state.type)
+    const alternateType = state.type==='flat'?'reducing':'flat'
+    const alternate = best(alternateType)
+    const columns = [scenario(100,state.type),scenario(selected,state.type),optimum]
+    const outcome = result => result.downPct===100 ? 'Pay cash' :
+      format(result.down)+' down ('+Number(result.downPct.toFixed(2))+'%) · '+format(result.advantage)+' ahead of cash'
+    const metrics = [
+      ['Down payment',c=>c.down], ['Monthly EMI',c=>c.emi], ['One-time financing fees',c=>c.fees],
+      ['Total upfront',c=>c.upfront], ['Total paid by loan end',c=>c.paid],
+      ['Ahead of cash at loan end',c=>c.advantage]
+    ]
+    return h('section',{className:'budget-comparison'},
+      h('h2',null,'Opportunity cost: cash vs financing'),
+      h('div',{className:'opportunity-inputs'},opportunityFields.map(([key,label,min=0,max])=>
+        h('label',{key},label,h('input',{type:'number',min,max,step:'any',value:state[key],
+          onChange:e=>set(key,e.target.value),onBlur:()=>set(key,Math.min(max??Infinity,Math.max(min,value(key))))}))),
+        h('label',null,'Loan rate basis',h('select',{value:state.type,onChange:e=>set('type',e.target.value)},
+          h('option',{value:'flat'},'Flat rate'),h('option',{value:'reducing'},'Reducing balance')))),
+      h('p',null,'Enter the bank’s fee quote including VAT. Put valuation, lien, and other financing-only charges in other one-time financing fees. Enter any insurance premium difference as a financing-only or cash-only fee.'),
+      h('p',{'aria-live':'polite'},h('strong',null,'Best at '+value('rate')+'% '+state.type+': '+outcome(optimum)),
+        ' · At the same quoted rate on a '+alternateType+' basis: '+outcome(alternate)),
+      h('div',{className:'budget-scroll',tabIndex:0,role:'region','aria-label':'Cash versus financing comparison'},
+        h('table',null,h('thead',null,h('tr',null,['Cost','Pay cash','Your scenario','Best modeled option'].map(name=>
+          h('th',{key:name,scope:'col'},name)))),
+          h('tbody',null,metrics.map(([name,get])=>h('tr',{key:name},h('th',{scope:'row'},name),
+            columns.map((column,i)=>h('td',{key:i},format(get(column))))))))),
+      h('p',null,'Assumes a constant net APY through the loan term. Financing invests the cash kept upfront. Paying cash invests the avoided EMI at the end of each month. Shared running expenses are equal in both cases.'))
   }
 
   return function Budget({inputs}) {
@@ -150,6 +218,6 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
         line('Down payment',base.downPayment),
         line('Initial registration & fees',base.upfrontCash-base.downPayment),
         line('One-time extras',total(true)),line('Total upfront',upfront),
-        h('p',null,'Only custom one-time expenses are spread across months. Down payment and initial fees stay separate. EMI applies during the loan term. Depreciation is excluded.'),purchaseSummary(budget,line)),comparisonPanel)
+        h('p',null,'Only custom one-time expenses are spread across months. Down payment and initial fees stay separate. EMI applies during the loan term. Depreciation is excluded.'),purchaseSummary(budget,line)),comparisonPanel,h(OpportunityCost))
   }
 }
