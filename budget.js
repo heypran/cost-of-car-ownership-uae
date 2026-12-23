@@ -124,7 +124,7 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
         else high = mid
       }
       const apy = (high ** 12 - 1) * 100
-      return 'Break-even APY: ' + apy.toLocaleString('en-AE',{maximumFractionDigits:4}) +
+      return apy.toLocaleString('en-AE',{maximumFractionDigits:4}) +
         '%. Financing comes out ahead above this net APY.'
     }
     const metrics = [
@@ -132,8 +132,12 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
       ['Total upfront',c=>c.upfront], ['Total paid by loan end',c=>c.paid],
       ['Ahead of cash at loan end',c=>c.advantage]
     ]
-    return h('section',{className:'budget-comparison'},
+    return h('section',{className:'budget-comparison',id:'budget-opportunity',tabIndex:-1},
       h('h2',null,'Opportunity cost: cash vs financing'),
+      h('div',{className:'budget-total','aria-live':'polite'},
+        h('strong',null,'Break-even APY'),
+        h('p',null,breakEven(columns[1])),
+        h('p',null,'Based on your '+selected+'% down scenario and the fees entered below.')),
       h('button',{type:'button',onClick:useSelectedCar},'Use selected car: '+title(profile)),
       h('p',null,'Copies the car price, loan terms, processing fee, and upfront registration and custom costs. Down payment and term are subject to the calculator’s limits. EMI is recalculated for each scenario.'),
       h('div',{className:'opportunity-inputs'},opportunityFields.map(([key,label,min=0,max])=>
@@ -144,8 +148,6 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
       h('p',null,'Enter the bank’s fee quote including VAT. Put valuation, lien, and other financing-only charges in other one-time financing fees. Enter any insurance premium difference as a financing-only or cash-only fee.'),
       h('p',{'aria-live':'polite'},h('strong',null,'Best at '+value('rate')+'% '+state.type+': '+outcome(optimum)),
         ' · At the same quoted rate on a '+alternateType+' basis: '+outcome(alternate)),
-      h('p',{'aria-live':'polite'},h('strong',null,breakEven(columns[1])),
-        ' Based on your '+selected+'% down scenario and the fees entered above.'),
       h('div',{className:'budget-scroll',tabIndex:0,role:'region','aria-label':'Cash versus financing comparison'},
         h('table',null,h('thead',null,h('tr',null,['Cost','Pay cash','Your scenario','Best modeled option'].map(name=>
           h('th',{key:name,scope:'col'},name)))),
@@ -204,6 +206,8 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     const line = (name,value,key) => h('div',{className:'budget-line',key},name,h('strong',null,format(value)))
     return h('div',{className:'budget'},
       h('section',null,
+        h('button',{type:'button',onClick:()=>document.getElementById('budget-opportunity').focus()},
+          'Jump to break-even APY'),
         h('label',null,'Car & trim',h('select',{id:'budget-car',value:profile.id,onChange:e=>selection.set('profileId',e.target.value)},
           profiles.map(p=>h('option',{key:p.id,value:p.id},title(p)+' · '+money(p.price))))),
         h('p',null,'Estimates use ',inputs.kmPerMonth,' km/month and your ',h('a',{href:'#monthly-cost'},'Monthly cost settings'),'. Enter your actual bills in AED. Clear a field to restore its estimate. Changes save per car on this device.'),
