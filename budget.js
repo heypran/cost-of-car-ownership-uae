@@ -20,8 +20,8 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     ['interestRatePct', 'Annual interest rate (%)', 0, 100],
     ['tenureMonths', 'Loan term (months)', 1, 120]
   ]
-  function calculate(inputs, profile, {overrides = {}, extras = [], months = 12, loan = {}}) {
-    const base = estimate({...inputs, ...loan}, profile)
+  function calculate(inputs, profile, {overrides = {}, extras = [], months = 12, loan = {}, price}) {
+    const base = estimate({...inputs, ...loan}, {...profile, price:price > 0 ? Number(price) : profile.price})
     const rows = fields.map(([key,label,period=1]) => {
       const suggested = key === 'inspection' ? 0 : monthly(base,key)*period
       const value = overrides[key] ?? ''
@@ -161,8 +161,8 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
     const profile = profiles.find(p => p.id === selection.state.profileId) || profiles[0]
     const {state, set} = useSaved('car-budget:v1', {})
     const comparison = useSaved('car-budget:comparison:v1', {ids:[]})
-    const {overrides, extras, months, loan = {}} = state[profile.id] || empty
-    const save = patch => set(profile.id, {overrides, extras, months, loan, ...patch})
+    const {overrides, extras, months, loan = {}, price} = state[profile.id] || empty
+    const save = patch => set(profile.id, {overrides, extras, months, loan, price, ...patch})
     const budget = React.useMemo(
       () => calculate(inputs, profile, state[profile.id] || empty), [inputs, profile, state])
     const {base, rows, total, recurring, upfront, term, monthlyBudget} = budget
@@ -210,6 +210,11 @@ window.createCarBudget = function (React, useSaved, selectionKey, initial, profi
           'Jump to break-even APY'),
         h('label',null,'Car & trim',h('select',{id:'budget-car',value:profile.id,onChange:e=>selection.set('profileId',e.target.value)},
           profiles.map(p=>h('option',{key:p.id,value:p.id},title(p)+' · '+money(p.price))))),
+        h('label',{className:'budget-line'},'Car purchase price (AED)',
+          h('input',{type:'number',min:0.01,step:'any',inputMode:'decimal',value:price ?? '',
+            placeholder:String(profile.price),onChange:e=>save({price:e.target.value}),
+            onBlur:()=>{ if (!(price > 0)) save({price:''}) }})),
+        h('p',null,'Enter your dealer’s price or clear the field to use the listed price of '+money(profile.price)+'.'),
         h('p',null,'Estimates use ',inputs.kmPerMonth,' km/month and your ',h('a',{href:'#monthly-cost'},'Monthly cost settings'),'. Enter your actual bills in AED. Clear a field to restore its estimate. Changes save per car on this device.'),
         h('h2',null,'Financing'),
         loanFields.map(([key,label,min,max]) => h('label',{key,className:'budget-line'},label,
